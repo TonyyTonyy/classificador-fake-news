@@ -1,0 +1,15 @@
+# Apelos emocionais
+\bviral\b
+\bchocante\b
+\binacredit[aá]vel\b
+\babsurdo\b
+\bescandal(oso|osa)\b
+\bimprens[ao]\b
+
+# Frases de teoria conspiratória
+\bverdade oculta\b
+\bm[íi]dia esconde\b
+\belite oculta\b
+\bsem censura\b
+\bmundo paralelo\b
+\bv[eê]m à tona\b

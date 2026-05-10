@@ -1,0 +1,26 @@
+# Verbos de revelação sensacionalista
+\bprovam?\b
+\bcomprov(am?|ado|ou)\b
+\bexpos(to|tos|ta|tas)\b
+\bdenunci(a|am|ou|ado)\b
+
+# Ações de encobrimento
+\bapagaram\b
+\besconderam\b
+\bbloque(aram|ou|ado)\b
+\bimped(iram|iu|ido)\b
+
+# Vocabulário de invasão/fraude
+\bhacker(s|am|ou)?\b
+\binvadi(ram|u)\b
+\bfraudar(am|ou)?\b
+\bfalsif(ic|icaram|icou)\b
+
+# Termos conspiratórios
+\bsecret[oa]s?\b
+\bdocumentos?\s+secret\b
+\bv[aá]zamento\b
+\bescand[aâ]lo\b
+\bcorrupto\b
+\bmanipul(am?|ado|ou)\b
+\bchip(s)?\s+chin[eê]s\b

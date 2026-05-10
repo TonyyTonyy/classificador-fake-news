@@ -1,0 +1,26 @@
+# Confirmações institucionais
+\bconfirm(ou|aram|ado)\b
+\bauditor(ia|ado|iou)\b
+\bhomolog(ou|ado)\b
+\baprov(ou|ado)\b
+\bpromulg(ou|ado)\b
+\binstitu(iu|ído)\b
+
+# Linguagem jurídica/legal
+\boficial\b
+\boficialmente\b
+\blegalmente\b
+\blegislação\b
+\bobrigat[oó]rio\b
+\bfacultativo\b
+\bconstitucion(al|almente)\b
+\bvigente\b
+
+# Fatos eleitorais neutros
+\bmandato\b
+\beleito\b
+\bdisput(aram|ou|ado)\b
+\brealiz(ado|ou)\b
+\bregulament(a|ado|ou)\b
+\bprevisto\b
+\bgarantido\b

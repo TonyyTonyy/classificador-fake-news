@@ -10,4 +10,3 @@ git+https://github.com/GONZOsint/factcheckexplorer.git
 pt-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/pt_core_news_sm-3.7.0/pt_core_news_sm-3.7.0-py3-none-any.whl
 requests
 datasets
-feedparser

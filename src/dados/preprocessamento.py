@@ -1,15 +1,3 @@
-"""
-=============================================================
-DADOS — PRÉ-PROCESSAMENTO
-=============================================================
-Responsável por:
-  1. Limpeza e normalização de textos com spaCy
-  2. Lematização e remoção de stopwords
-  3. Pré-processamento do DataFrame completo
-  4. Criação do vetorizador TF-IDF
-=============================================================
-"""
-
 import os
 import sys
 import pandas as pd
@@ -19,39 +7,15 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from utils.terminal import log, sucesso, erro, aviso, detalhe, secao
 
-# -------------------------------------------------------
-# CARREGAMENTO DO MODELO SPACY
-# -------------------------------------------------------
-
 try:
     import spacy
-    nlp = spacy.load("pt_core_news_sm")
+    nlp = spacy.load("pt_core_news_sm", disable=["parser", "ner", "senter"])
 except OSError:
     erro("Modelo spaCy 'pt_core_news_sm' não encontrado.")
     detalhe("Execute: python -m spacy download pt_core_news_sm")
     raise
 
-
-# -------------------------------------------------------
-# FUNÇÕES DE LIMPEZA
-# -------------------------------------------------------
-
-def limpar_texto(texto: str, remover_stop: bool = True) -> str:
-    """
-    Limpa e normaliza um texto usando spaCy.
-
-    Etapas:
-      - Conversão para minúsculas
-      - Remoção de pontuação, espaços, URLs e números
-      - Remoção de stopwords (opcional)
-      - Remoção de tokens com ≤ 2 caracteres
-      - Lematização + remoção de acentos
-    """
-    if not isinstance(texto, str) or not texto.strip():
-        return ""
-
-    doc = nlp(texto.lower())
-
+def _processar_doc(doc, remover_stop: bool = True) -> str:
     tokens = []
     for token in doc:
         if token.is_punct or token.is_space:
@@ -62,11 +26,17 @@ def limpar_texto(texto: str, remover_stop: bool = True) -> str:
             continue
         if len(token.text) <= 2:
             continue
-
         forma = unidecode(token.lemma_)
         tokens.append(forma)
-
     return " ".join(tokens)
+
+
+def limpar_texto(texto: str, remover_stop: bool = True) -> str:
+    if not isinstance(texto, str) or not texto.strip():
+        return ""
+
+    doc = nlp(texto.lower())
+    return _processar_doc(doc, remover_stop=remover_stop)
 
 
 def preprocessar_dataframe(
@@ -74,28 +44,22 @@ def preprocessar_dataframe(
     coluna_texto: str = "texto",
     remover_stop: bool = True,
 ) -> pd.DataFrame:
-    """
-    Aplica limpeza de texto em todo o DataFrame.
-
-    Parâmetros:
-      df           - DataFrame com coluna de texto
-      coluna_texto - nome da coluna com o texto bruto
-      remover_stop - se True, remove stopwords durante a limpeza
-
-    Retorna:
-      DataFrame com coluna 'texto_limpo' adicionada,
-      sem linhas com texto vazio após o processamento.
-    """
     log("Aplicando limpeza textual...")
 
     total = len(df)
     df = df.copy()
 
-    df["texto_limpo"] = df[coluna_texto].apply(
-        lambda t: limpar_texto(t, remover_stop=remover_stop)
-    )
+    textos = [
+        str(t).lower() if isinstance(t, str) and str(t).strip() else ""
+        for t in df[coluna_texto]
+    ]
 
-    # Remover linhas com texto vazio após limpeza
+    resultados = []
+    for doc in nlp.pipe(textos, batch_size=200):
+        resultados.append(_processar_doc(doc, remover_stop=remover_stop))
+
+    df["texto_limpo"] = resultados
+
     vazios = (df["texto_limpo"].str.len() == 0).sum()
     df = df[df["texto_limpo"].str.len() > 0].reset_index(drop=True)
 
@@ -105,59 +69,18 @@ def preprocessar_dataframe(
     sucesso(f"Pré-processamento concluído: {len(df)}/{total} textos aprovados")
     return df
 
-
-# -------------------------------------------------------
-# VETORIZADOR TF-IDF
-# -------------------------------------------------------
-
 def criar_vetorizador(
     max_features: int = 5000,
     ngram_range: tuple = (1, 2),
+    min_df: int = 1,
 ) -> TfidfVectorizer:
-    """
-    Cria e retorna um vetorizador TF-IDF configurado.
-
-    Parâmetros:
-      max_features - número máximo de features (vocabulário)
-      ngram_range  - intervalo de n-gramas (ex: (1,2) = unigramas + bigramas)
-
-    Configurações:
-      min_df=1       → inclui termos que aparecem ao menos 1 vez
-      max_df=0.95    → ignora termos em mais de 95% dos documentos
-      sublinear_tf   → aplica log(tf) para suavizar frequências altas
-    """
     vetorizador = TfidfVectorizer(
         max_features=max_features,
         ngram_range=ngram_range,
-        min_df=1,
+        min_df=min_df,
         max_df=0.95,
         sublinear_tf=True,
     )
 
-    log(f"Vetorizador TF-IDF criado: max_features={max_features}, ngram={ngram_range}")
+    log(f"Vetorizador TF-IDF criado: max_features={max_features}, ngram={ngram_range}, min_df={min_df}")
     return vetorizador
-
-
-# -------------------------------------------------------
-# EXECUÇÃO DIRETA (TESTE)
-# -------------------------------------------------------
-
-if __name__ == "__main__":
-    secao("TESTE — PRÉ-PROCESSAMENTO")
-
-    textos_teste = [
-        "As urnas eletrônicas foram hackeadas! O resultado foi completamente fraudado!!!",
-        "O TSE confirmou que as eleições de 2022 foram devidamente auditadas com sucesso.",
-        "Lula ganhou com forte apoio do Partido dos Trabalhadores em todo o Brasil.",
-        "https://fake-news.com/urna-hackeada-2022",
-        "123 votos a mais foram computados ilegalmente no segundo turno.",
-    ]
-
-    log(f"Testando {len(textos_teste)} frases...\n")
-
-    for i, t in enumerate(textos_teste, 1):
-        limpo = limpar_texto(t)
-        print(f"[{i}] Original : {t}")
-        print(f"    Limpo    : {limpo}\n")
-
-    sucesso("Módulo de pré-processamento funcionando corretamente.")

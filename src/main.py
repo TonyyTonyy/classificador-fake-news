@@ -1,15 +1,26 @@
-import os
-import sys
+from utils.metricas import plotar_comparacao
 from utils.terminal import (
     log,
     secao,
     sucesso,
     erro,
     info,
-    linha
+    aviso,
+    linha,
+    exibir_resultado
 )
+from dados.preparar_dataset import gerar_dataset
+from modelo.treinar_modelo import (
+    carregar_config,
+    hiperparametros,
+    carregar_dados,
+    preparar_dados,
+    vetorizar,
+    treinar_avaliar_modelos,
+    selecionar_melhor_modelo
+)
+from modelo.classificar import classificar_frase
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
 def banner():
     print(r"""
@@ -23,17 +34,13 @@ def banner():
 --------------------------------------------------------------
 """)
 
+
 if __name__ == "__main__":
 
     banner()
 
     try:
-        # ETAPA 1 - DATASET
-
         secao("PREPARAÇÃO DO DATASET")
-
-        log("Importando módulo de preparação...")
-        from dados.preparar_dataset import gerar_dataset
 
         caminho_dataset = "data/dataset_fakenews.csv"
 
@@ -43,20 +50,10 @@ if __name__ == "__main__":
         sucesso(f"Dataset salvo em: {caminho_dataset}")
         sucesso(f"{len(df)} registros processados")
 
-        # ETAPA 2 - TREINAMENTO
-
         secao("TREINAMENTO E AVALIAÇÃO")
 
-        log("Importando módulos de treinamento...")
-
-        from modelo.treinar_modelo import (
-            carregar_dados,
-            preparar_dados,
-            vetorizar,
-            treinar_avaliar_modelos,
-            plotar_comparacao,
-            selecionar_melhor_modelo
-        )
+        config = carregar_config()
+        params = hiperparametros()
 
         log("Carregando dataset...")
         df = carregar_dados(caminho_dataset)
@@ -76,7 +73,8 @@ if __name__ == "__main__":
             X_train_orig,
             X_test_orig,
             X_train,
-            X_test
+            X_test,
+            params_tfidf=params["tfidf"],
         )
 
         log("Treinando modelos...")
@@ -84,7 +82,8 @@ if __name__ == "__main__":
             X_train_vec,
             X_test_vec,
             y_train,
-            y_test
+            y_test,
+            params=params,
         )
 
         log("Gerando gráficos comparativos...")
@@ -94,53 +93,42 @@ if __name__ == "__main__":
         melhor_nome, melhor_modelo = selecionar_melhor_modelo(
             resultados,
             modelos_treinados,
-            vetorizador
+            vetorizador,
+            config,
         )
 
-        sucesso(f"Melhor modelo selecionado: {melhor_nome}")
+        secao("TESTE COM AMOSTRAS DO DATASET")
 
-        # ETAPA 3 - DEMONSTRAÇÃO
-
-        secao("TESTE DE DEMONSTRAÇÃO")
-
-        from modelo.classificar import classificar_frase
-
-        frases_demo = [
-            "O TSE confirmou que as urnas eletrônicas passaram por auditoria.",
-            "Hackers invadiram as urnas e mudaram os votos durante a apuração.",
-            "Lula e Bolsonaro disputaram o segundo turno em outubro de 2022.",
-            "Documentos secretos provam que o PT fraudou as eleições com chips chineses.",
-            "O voto no Brasil é obrigatório para cidadãos entre 18 e 70 anos."
-        ]
-
-        info(f"Executando {len(frases_demo)} testes automáticos...\n")
-
-        for i, frase in enumerate(frases_demo, 1):
-
-            resultado = classificar_frase(
-                frase,
-                melhor_modelo,
-                vetorizador
+        def _testar_amostras(df_fonte, label_alvo, titulo, n=5):
+            df_filtrado = (
+                df_fonte[df_fonte["label"] == label_alvo]
+                .assign(_tamanho=lambda d: d["texto"].str.len())
+                .nsmallest(n, "_tamanho")
+                .drop(columns="_tamanho")
+                .reset_index(drop=True)
             )
 
-            pred = resultado["predicao"]
-            conf = resultado.get("confianca")
+            info(f"{titulo} — {n} menores por nº de caracteres\n")
 
-            emoji = "🔴 FAKE" if pred == "Fake" else "🟢 VERDADEIRO"
+            for i, row in df_filtrado.iterrows():
+                frase      = row["texto"]
+                label_real = row["label"]
+                preview    = frase[:160] + "..." if len(frase) > 160 else frase
+                emoji_real = "🔴 FAKE" if label_real == "Fake" else "🟢 VERDADEIRO"
 
-            conf_str = (
-                f" | confiança: {conf:.1f}%"
-                if conf else ""
-            )
+                resultado = classificar_frase(frase, melhor_modelo, vetorizador)
 
-            print(f"[{i}] {frase}")
-            print(f"    → {emoji}{conf_str}\n")
+                print(f"[{i + 1}] Texto ({len(frase)} chars): {preview}")
+                print(f"     Real    : {emoji_real}")
+                exibir_resultado(resultado, prefixo="     Predito")
+                print()
 
-        # ETAPA 4 - INTERATIVO
+        _testar_amostras(df, "Fake", "Textos FALSOS do dataset")
+        _testar_amostras(df, "True", "Textos VERDADEIROS do dataset")
 
         secao("CLASSIFICADOR INTERATIVO")
 
-        print("Digite uma frase para análise.")
+        print("Digite um texto para análise (artigo ou trecho longo).")
         print("Digite 'sair' para encerrar o sistema.")
 
         linha()
@@ -148,7 +136,7 @@ if __name__ == "__main__":
         while True:
 
             try:
-                frase = input("\n📝 Frase: ").strip()
+                frase = input("\n📝 Texto: ").strip()
 
             except (KeyboardInterrupt, EOFError):
                 print("\n")
@@ -156,7 +144,7 @@ if __name__ == "__main__":
                 break
 
             if not frase:
-                erro("Frase vazia.")
+                aviso("Entrada vazia — digite algum texto.")
                 continue
 
             if frase.lower() in ("sair", "exit", "quit", "q"):
@@ -164,23 +152,27 @@ if __name__ == "__main__":
                 log("Encerrando sistema...")
                 break
 
-            resultado = classificar_frase(
-                frase,
-                melhor_modelo,
-                vetorizador
-            )
+            try:
+                resultado = classificar_frase(frase, melhor_modelo, vetorizador)
+            except Exception as e:
+                erro(f"Falha ao classificar: {e}")
+                aviso("Tente novamente com outro texto.")
+                continue
 
-            pred = resultado["predicao"]
-            conf = resultado.get("confianca")
+            pred = resultado.get("predicao", "Indeterminado")
 
-            emoji = "🔴 FAKE" if pred == "Fake" else "🟢 VERDADEIRO"
+            if pred == "Indeterminado":
+                aviso("Texto muito curto ou sem conteúdo após limpeza. Tente uma frase maior.")
+                continue
 
-            conf_str = (
-                f" | confiança: {conf:.1f}%"
-                if conf else ""
-            )
+            if pred == "Erro":
+                erro(f"Erro interno: {resultado.get('erro', 'desconhecido')}")
+                aviso("Tente novamente com outro texto.")
+                continue
 
-            print(f"\n→ Resultado: {emoji}{conf_str}")
+            print()
+            exibir_resultado(resultado, prefixo="→ Resultado")
+            print()
 
     except Exception as e:
 

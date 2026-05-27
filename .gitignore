@@ -4,8 +4,6 @@ __pycache__/
 *$py.class
 
 data
-models
-results
 
 # C extensions
 *.so

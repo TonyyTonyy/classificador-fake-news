@@ -4,6 +4,12 @@
 
 ---
 
+# Equipe
+- [Tony Cleriston]
+- [Gabriel Torres]
+- [Vinicius Cerqueira]
+- [João Arthur Nascimento]
+
 ## 📌 Sumário
 
 - [Objetivo](#objetivo)
@@ -171,7 +177,7 @@ F1 = 2 × (Precision × Recall) / (Precision + Recall)
 
 ---
 
-## Como Executar
+## Como Executar (Preferencialmente uma venv na versão 3.11 - py -3.11 -m venv venv )
 
 ### 1. Instalar dependências
 ```bash
